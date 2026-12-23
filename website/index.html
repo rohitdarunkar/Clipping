@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipper: turn long videos into short clips</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a1030;--panel:#261a44;--line:#45336f;--ink:#f6f1ff;--mut:#b5a8d6;--hot:#ff6b57;--sun:#ffc83d}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:56px 20px}
+h1{font-size:clamp(2.6rem,8vw,5rem);line-height:1;margin:0 0 20px;font-weight:800}
+h2{font-size:1.8rem;margin:64px 0 16px}
+.mut{color:var(--mut)}
+.btn{display:inline-block;background:var(--hot);color:var(--bg);font-weight:800;border-radius:99px;padding:14px 28px;text-decoration:none}
+a{color:var(--sun)}
+.strip{position:relative;height:56px;margin:40px 0 8px;border-radius:12px;background:repeating-linear-gradient(90deg,var(--panel) 0 14px,var(--line) 14px 16px)}
+.strip i{position:absolute;top:0;bottom:0;background:var(--sun);border-radius:8px}
+li{margin-bottom:12px}
+details{background:var(--panel);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:800}
+:focus-visible{outline:3px solid var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<h1>One long video in. Short clips out.</h1>
+<p>Clipper finds strong spoken moments, makes them vertical and adds subtitles, ready for Reels and Shorts.</p>
+<p><a class="btn" href="Clipper.zip" download>Download for Windows</a></p>
+<p class="mut">Free beta. Needs Windows, Python and your own free Groq key.</p>
+<div class="strip" aria-hidden="true"><i style="left:8%;width:7%"></i><i style="left:34%;width:5%"></i><i style="left:71%;width:10%"></i></div>
+<p class="mut">The highlighted parts are the moments that become clips.</p>
+
+<h2>How it works</h2>
+<ol>
+<li>Choose a video with clear speech.</li>
+<li>Clipper transcribes it and picks up to six moments.</li>
+<li>Check each clip, fix any subtitle mistakes and download it.</li>
+</ol>
+
+<h2>First-time setup</h2>
+<ol>
+<li>Install <a href="https://www.python.org/downloads/">Python</a> and tick “Add Python to PATH”.</li>
+<li>Create a free key at <a href="https://console.groq.com/keys">console.groq.com</a> and copy it.</li>
+<li>Download Clipper, right-click the zip and choose Extract All.</li>
+<li>Open the folder, double-click <b>start</b> and paste your key when asked. Keep that window open while you use Clipper.</li>
+</ol>
+
+<h2>Help</h2>
+<details><summary>Can I use it on my phone?</summary><p>Yes, while your computer runs Clipper and both are on the same Wi-Fi. Open the phone address shown in the black window and enter the PIN. Use this only on Wi-Fi you trust.</p></details>
+<details><summary>How long does it take?</summary><p>One test run took under 6 minutes on one computer. Yours depends on video length and hardware. The first start also installs tools.</p></details>
+<details><summary>Will my clips go viral?</summary><p>No tool can promise that. The score is an AI’s suggestion, so watch each clip before posting.</p></details>
+<details><summary>The page will not open</summary><p>Wait until the black window says “Uvicorn running”, then refresh. If it shows an error, take a screenshot before closing it.</p></details>
+<details><summary>Can it post for me?</summary><p>Posting to YouTube and Instagram is experimental and needs developer setup, described in README.txt. Downloading and posting by hand is the easy way.</p></details>
+<details><summary>What is free?</summary><p>Clipper is free during the beta. Groq’s free tier has daily limits.</p></details>
+
+<h2>Privacy and fair use</h2>
+<p>Your video is processed on your computer. Its audio and transcript are sent to Groq to create subtitles and choose moments, so Groq’s terms apply. This page has no analytics. Only clip videos you own or have permission to use.</p>
+</main>
+</body>
+</html>

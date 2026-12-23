@@ -1,0 +1,10 @@
+key.txt
+pin.txt
+instagram.json
+youtube_token.json
+client_secret*.json
+jobs/
+bin/
+.venv/
+__pycache__/
+.env

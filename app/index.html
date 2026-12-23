@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipper</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a1030;--panel:#261a44;--line:#45336f;--ink:#f6f1ff;--mut:#b5a8d6;--hot:#ff6b57;--sun:#ffc83d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:40px 20px}
+h1{font-size:clamp(2.4rem,7vw,4.5rem);line-height:1;margin:0 0 24px;font-weight:800}
+form{background:var(--panel);border-radius:20px;padding:24px;display:grid;gap:14px}
+input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-width:100%}
+input[type=url],textarea{width:100%}
+input[type=checkbox]{accent-color:var(--hot)}
+button,.btn{font:inherit;font-weight:800;border:0;border-radius:99px;padding:10px 20px;background:var(--hot);color:var(--bg);cursor:pointer;text-decoration:none}
+.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--sun)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut)}
+#strip{position:relative;height:44px;border-radius:10px;margin:16px 0;background:repeating-linear-gradient(90deg,var(--panel) 0 14px,var(--line) 14px 16px)}
+#strip a{position:absolute;top:0;bottom:0;background:var(--sun);color:var(--bg);font-weight:800;border-radius:6px;min-width:18px;text-align:center;line-height:44px;text-decoration:none}
+#clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+article{background:var(--panel);border-radius:20px;padding:14px;display:grid;gap:10px;align-content:start}
+video{width:100%;aspect-ratio:9/16;border-radius:14px;background:#000}
+h2{font-size:1.15rem;margin:0}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+button,.btn,summary,select{min-height:44px}.btn{text-align:center}summary{cursor:pointer;align-content:center}
+#get{margin:32px 0;background:var(--panel);border-radius:20px;padding:20px}
+@media (max-width:600px){main{padding:20px 12px}form,#get{padding:14px}input:not([type=checkbox]),select,button{width:100%}
+.row{flex-direction:column;align-items:stretch}.row>label{display:block}#clips{grid-template-columns:1fr}video{max-height:75vh}}
+progress{width:100%;height:12px;accent-color:var(--hot)}
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--sun);animation:spin 1s linear infinite}
+.wait .box{aspect-ratio:9/16;border-radius:14px;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:12px;color:var(--mut)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+a{color:var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<h1>Clipper</h1>
+<form id="form">
+  <input type="url" id="url" aria-label="YouTube link" placeholder="Paste a YouTube link">
+  <label class="mut">or choose a video <input type="file" id="file" accept="video/*"></label>
+  <div class="row">
+    <label><input type="checkbox" id="subs" checked> Subtitles</label>
+    <label><input type="checkbox" id="fill"> Fill screen, centred on face</label>
+    <label class="mut">Music (optional) <input type="file" id="music" accept="audio/*"></label>
+  </div>
+  <label class="mut">Template reel or screen recording (optional) <input type="file" id="template" accept="video/*"></label>
+  <span class="mut">Copies its clip length, zoom pace and colour feel.</span>
+  <div class="row">
+    <label>Highlight <select id="colour"><option value="yellow">Yellow</option><option value="green">Green</option><option value="pink">Pink</option></select></label>
+    <label>Subtitles sit <select id="position"><option value="low">Low</option><option value="middle">Middle</option></select></label>
+  </div>
+  <div><button id="go">Make clips</button></div>
+</form>
+<p id="status" role="status"></p>
+<progress id="bar" aria-label="Progress" hidden></progress>
+<div id="strip" hidden></div>
+<div id="clips"></div>
+<!-- DOWNLOADER -->
+<details id="get"><summary>Download a video from a link</summary>
+  <p><input type="url" id="link" aria-label="Video link" placeholder="YouTube, Shorts or Reel link"></p>
+  <p><label><input type="checkbox" id="owned"> It’s my video, or I have permission to download it</label></p>
+  <button id="fetch">Get video</button>
+  <p id="got" role="status"></p>
+</details>
+<!-- END DOWNLOADER -->
+<h2>Past projects</h2>
+<div id="past"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let songs = [], current = null, timer = 0, cards = {};
+fetch("/trending").then(r => r.json()).then(t => songs = t.songs);
+
+async function api(url, options) {
+  const r = await fetch(url, options);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Check the black window.");
+  return data;
+}
+const post = (url, body) => api(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const body = new FormData();
+  for (const id of ["subs", "fill"]) body.append(id, $(id).checked);
+  body.append("url", $("url").value);
+  body.append("colour", $("colour").value);
+  body.append("position", $("position").value);
+  for (const id of ["file", "music", "template"]) if ($(id).files[0]) body.append(id, $(id).files[0]);
+  $("go").disabled = true;
+  $("status").textContent = "Uploading, please wait";
+  $("bar").hidden = false; $("bar").removeAttribute("value");
+  try { open_((await api("/jobs", {method: "POST", body})).id); }
+  catch (err) { $("status").textContent = err.message; $("bar").hidden = true; $("go").disabled = false; }
+};
+
+function open_(id) {
+  current = id; cards = {};
+  $("clips").replaceChildren();
+  clearTimeout(timer);
+  poll(id);
+}
+
+async function poll(id) {
+  let job;
+  try { job = await api("/jobs/" + id); } catch (err) { $("status").textContent = err.message; return; }
+  if (id !== current) return;
+  const times = job.timings.map(t => `${t[0]} ${t[1]}s`).join(", ");
+  const busy = job.status !== "done" && job.status !== "failed";
+  const ready = job.clips.filter(c => c.ready).length, total = job.clips.length;
+  const secs = Math.max(0, Math.round(Date.now() / 1000 - job.created));
+  const step = job.status === "Editing clips" ? `Editing clips: ${ready} of ${total} ready` : job.status;
+  $("status").textContent = job.status === "failed" ? job.error
+    : !busy ? `All ${total} clips are ready. Done in ${job.seconds}s. ${times}`
+    : `Still working, keep this window open. ${step} (${secs}s)`;
+  $("go").disabled = busy;
+  $("go").textContent = busy ? "Working..." : "Make clips";
+  document.title = busy ? "Working... Clipper" : "Clipper";
+  $("bar").hidden = !busy;
+  if (total) { $("bar").max = total; $("bar").value = ready; } else $("bar").removeAttribute("value");
+  $("strip").hidden = !job.clips.length;
+  $("strip").replaceChildren(...job.clips.map(c => {
+    const a = el("a", {href: "#c" + c.n, textContent: c.n, title: c.title});
+    a.style.left = 100 * c.start / job.duration + "%";
+    a.style.width = 100 * (c.end - c.start) / job.duration + "%";
+    return a;
+  }));
+  for (const c of [...job.clips].sort((a, b) => a.n - b.n)) {
+    if (!cards[c.n]) {
+      cards[c.n] = el("article", {id: "c" + c.n, className: "wait"}, el("h2", {textContent: `${c.n}. ${c.title}`}),
+        el("div", {className: "box"}, el("div", {className: "spin"}), el("span", {textContent: "Editing this clip"})));
+      $("clips").append(cards[c.n]);
+    }
+    if (c.ready && cards[c.n].className === "wait") {
+      const done = card(id, c);
+      cards[c.n].replaceWith(done);
+      cards[c.n] = done;
+    } else if (!busy && !c.ready) cards[c.n].querySelector(".box").textContent = "This clip was not finished.";
+  }
+  if (busy) timer = setTimeout(() => poll(id), 2000);
+  past();
+}
+
+function card(id, c) {
+  const base = `/clips/${id}/${c.n}`;
+  const video = el("video", {src: base + "?v=" + c.version, controls: true, preload: "metadata"});
+  const note = el("p", {className: "mut"});
+  const words = el("textarea", {rows: 4, value: c.words.map(w => w[2]).join(" ")});
+  const caption = el("textarea", {rows: 2, value: c.title + " #shorts #reels"});
+  const run = (button, message, job) => async () => {
+    button.disabled = true; note.textContent = message;
+    try { note.textContent = await job(); } catch (err) { note.textContent = err.message; }
+    button.disabled = false;
+  };
+  const fix = el("button", {className: "quiet", textContent: "Save subtitles"});
+  fix.onclick = run(fix, "Re-editing", async () => {
+    const clip = await post(base + "/subtitles", {text: words.value});
+    video.src = base + "?v=" + clip.version;
+    return "Subtitles saved.";
+  });
+  const send = (platform, label) => {
+    const b = el("button", {textContent: label});
+    b.onclick = run(b, "Uploading", async () => {
+      if (!confirm(label + "?")) return "";
+      return (await post(base + "/publish", {platform, caption: caption.value})).message;
+    });
+    return b;
+  };
+  const music = songs.filter(s => s.mood === c.mood).slice(0, 3).map(s => el("div", {}, el("a", {
+    target: "_blank", textContent: s.name,
+    href: "https://www.youtube.com/results?search_query=" + encodeURIComponent(s.name)})));
+  return el("article", {id: "c" + c.n}, el("h2", {textContent: `${c.n}. ${c.title}`}), video,
+    el("div", {className: "mut", textContent: `Score ${c.score}/100. ${c.reason || ""}`}),
+    el("a", {className: "btn quiet", href: base, download: `clip${c.n}.mp4`, textContent: "Download"}),
+    el("details", {}, el("summary", {textContent: "Edit subtitles"}), words, fix),
+    el("details", {}, el("summary", {textContent: "Post"}), caption,
+      el("div", {className: "row"}, send("youtube", "Upload to YouTube"), send("instagram", "Post to Instagram"))),
+    el("details", {}, el("summary", {textContent: "Music ideas"}), ...music), note);
+}
+
+async function past() {
+  const list = await api("/jobs");
+  $("past").replaceChildren(...list.map(j => {
+    const show = el("button", {className: "quiet", textContent: j.name.slice(0, 60)});
+    show.onclick = () => open_(j.id);
+    const del = el("button", {className: "quiet", textContent: "Delete"});
+    del.onclick = async () => {
+      if (!confirm("Delete this project and its clips?")) return;
+      try { await api("/jobs/" + j.id, {method: "DELETE"}); } catch (err) { alert(err.message); }
+      if (j.id === current) location.reload(); else past();
+    };
+    const row = el("div", {className: "row"}, show, del);
+    row.style.marginBottom = "8px";
+    return row;
+  }));
+}
+past();
+// DOWNLOADER
+$("fetch").onclick = async () => {
+  $("fetch").disabled = true;
+  $("got").textContent = "Downloading, please wait";
+  try {
+    const d = await post("/download", {url: $("link").value, owned: $("owned").checked});
+    $("got").replaceChildren(el("a", {className: "btn", href: d.file, download: "video.mp4", textContent: "Save video"}));
+  } catch (err) { $("got").textContent = err.message; }
+  $("fetch").disabled = false;
+};
+// END DOWNLOADER
+</script>
+</body>
+</html>
