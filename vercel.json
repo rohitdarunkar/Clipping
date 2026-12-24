@@ -1,6 +1,1 @@
-{
-  "framework": null,
-  "buildCommand": null,
-  "installCommand": "",
-  "outputDirectory": "website"
-}
+{ "framework": null, "buildCommand": null, "installCommand": "", "outputDirectory": "website" }
